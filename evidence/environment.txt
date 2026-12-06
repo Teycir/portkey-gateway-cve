@@ -1,4 +1,4 @@
-date: 2026-12-06T23:00:00Z
+date: 2026-12-06T23:30:00Z
 kernel: Linux 6.14.0-37-generic x86_64
 node: v24.18.0
 npm: 11.16.0
@@ -8,4 +8,13 @@ gateway runtime: 127.0.0.1:8787 (npx tsx src/start-server.ts --port=8787 --headl
 listener: 172.17.0.1:9009 (python3 internal_listener.py)
 verification: LIVE — SSRF confirmed on /v1/proxy/*, blocked on /v1/*
 fix verified: YES — requestValidator added, both routes return HTTP 400
-hardening: PTK-SSRF-02 removed; verify script uses single-request + unique IDs; PoC startup order fixed; source excerpts added; impact claims tightened; CVSS marked provisional
+hardening:
+  - PTK-SSRF-02 removed from submission (separate finding)
+  - scripts/verify_ssrf.sh: single-request verification with unique IDs, listener-based verdict
+  - pocs/ssrf_proxy_route.sh: fixed startup ordering
+  - source excerpts added to evidence/ (index.ts route, requestValidator, isValidCustomHost,
+    RequestContext.customHost, ProviderContext.getFullURL, auth configuration)
+  - impact claims tightened, CVSS marked provisional
+  - remediation diff + SHA-256 hashes added for fix reproducibility
+  - affected-version scope documented
+  - integrity manifest expanded to full submission (SUBMISSION-SHA256SUMS)

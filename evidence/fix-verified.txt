@@ -3,8 +3,20 @@
 Method: Temporarily applied fix to src/index.ts:287, restarted gateway on
 port 8788, re-ran differential test, then reverted source.
 
-FIX APPLIED:
-  app.post('/v1/proxy/*', requestValidator, proxyHandler);
+FIX APPLIED (diff):
+
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -284,7 +284,7 @@
+  * @deprecated
+  * Support the /v1 proxy endpoint
+  */
+-app.post('/v1/proxy/*', proxyHandler);
++app.post('/v1/proxy/*', requestValidator, proxyHandler);
+
+Source file SHA-256 hashes:
+  Original (unpatched): 398756e82330340eaff20821f8e6cbdc1cb8afb3b00389b4f607208e283a9cfb
+  Patched:              1a49e0b4ad2b60e1aeb9f9309ddde6dbf140f0180d8ec02e39098e7c25ebf850
 
 RESULTS (against patched gateway on 127.0.0.1:8788):
 
@@ -20,7 +32,7 @@ RESULTS (against patched gateway on 127.0.0.1:8788):
 
 --- Internal listener at 172.17.0.1:9009 ---
   No new request received after fix applied
-  (hit file still contains only the pre-fix PTK-SSRF-VERIFY entry)
+  (hit file still contains only the pre-fix entry)
 
 CONCLUSION: Adding requestValidator to /v1/proxy/* fully closes the SSRF.
 The gateway no longer forwards requests to private network addresses via
@@ -28,3 +40,5 @@ the x-portkey-custom-host header on the proxy route.
 
 SOURCE STATE AFTER VERIFICATION: Reverted to original (unpatched)
 src/index.ts — /v1/proxy/* remains unvalidated and vulnerable.
+
+Patch diff also stored in: evidence/remediation-diff.diff

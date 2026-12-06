@@ -127,3 +127,15 @@ the header unchecked.
 Not yet contacted the vendor. Reporting channel per `SECURITY.md`: `support@portkey.ai`.
 No public disclosure has occurred; this repository is a private working copy at the time of
 writing.
+
+## Affected-version scope
+
+The vulnerability has been confirmed on `@portkey-ai/gateway` 1.15.2,
+commit `669825cbe89ee51569918b8f78a9db486fd69dd4`. This establishes the
+tested version; the complete affected-version range has not been investigated
+and should be determined before publication:
+
+- Whether the unvalidated `/v1/proxy/*` route exists in earlier releases.
+- Whether subsequent releases retain the same missing middleware.
+- Whether the deprecated route has been removed or modified in later versions.
+
