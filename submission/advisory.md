@@ -6,7 +6,7 @@
 | Product | Portkey AI Gateway (`@portkey-ai/gateway`) |
 | Affected | 1.15.2, commit `669825cbe89ee51569918b8f78a9db486fd69dd4` |
 | Fixed | not yet |
-| Severity | High — CVSS 3.1 9.3 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` |
+| Severity | Critical — CVSS 3.1 9.3 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` |
 | CWE | CWE-918 Server-Side Request Forgery |
 
 ## Description
