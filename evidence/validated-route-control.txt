@@ -1,0 +1,5 @@
+=== CONTROL: POST /v1/chat/completions with the same private custom host ===
+{"status":"failure","message":"Invalid custom host"}
+HTTP=400
+--- internal listener received (expected: nothing) ---
+(no request reached the listener)
