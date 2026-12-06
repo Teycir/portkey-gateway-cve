@@ -75,4 +75,6 @@ than only in middleware, so a newly added route cannot reintroduce the gap.
 ## Timeline
 
 - 2026-12-06 — found and reproduced on 1.15.2 (`669825c`).
+- 2026-12-06 — PoC verified live against a running gateway instance on `127.0.0.1:8787`;
+  differential test confirmed SSRF on `/v1/proxy/*` and block on `/v1/*`.
 - 2026-12-06 — advisory drafted; vendor not yet contacted.

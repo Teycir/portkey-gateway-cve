@@ -48,7 +48,20 @@ POST /v1/chat/completions          (identical headers)
 
 Raw transcripts: [`evidence/proxy-route-ssrf.txt`](evidence/proxy-route-ssrf.txt),
 [`evidence/validated-route-control.txt`](evidence/validated-route-control.txt).
+Live listener capture: [`evidence/live-hit.json`](evidence/live-hit.json).
 Reproduce with [`pocs/ssrf_proxy_route.sh`](pocs/ssrf_proxy_route.sh).
+
+### Live verification (2026-12-06)
+
+The PoC was executed against a live gateway instance (`@portkey-ai/gateway` 1.15.2,
+commit `669825c`) running on `127.0.0.1:8787`, started with:
+
+```
+npx tsx src/start-server.ts --port=8787 --headless
+```
+
+Results matched the expected differential exactly — see `evidence/live-hit.json` for the
+full request the gateway sent to the internal listener at `172.17.0.1:9009`.
 
 ## Impact
 
