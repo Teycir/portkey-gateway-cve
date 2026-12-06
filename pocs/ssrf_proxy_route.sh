@@ -10,14 +10,45 @@
 # NOT loopback: 127.0.0.1 is in the default TRUSTED_CUSTOM_HOSTS list, so it would be
 # accepted on the validated route too and the differential would prove nothing.
 # Default: the docker0 bridge address on this host.
-set -u
+set -uo pipefail
+
 GATEWAY="${GATEWAY:-http://127.0.0.1:8787}"
 INTERNAL_IP="${INTERNAL_IP:-172.17.0.1}"
 PORT="${PORT:-9009}"
 HIT="/tmp/ptk-ssrf-hit.json"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-python3 "$HERE/internal_listener.py" "$INTERNAL_IP" "$PORT" "$HIT" &
+###############################################################################
+# Pre-flight checks
+###############################################################################
+for dep in curl python3; do
+  if ! command -v "$dep" >/dev/null 2>&1; then
+    echo "ERROR: missing dependency: $dep" >&2
+    exit 1
+  fi
+done
+
+# Check gateway is reachable
+GW_CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "${GATEWAY}/" 2>/dev/null || echo "000")
+if [ "$GW_CODE" = "000" ]; then
+  echo "ERROR: gateway not reachable at ${GATEWAY}" >&2
+  echo "  start with: npx tsx src/start-server.ts --port=8787 --headless" >&2
+  exit 1
+fi
+echo "[poc] gateway reachable at ${GATEWAY} (HTTP ${GW_CODE})"
+
+# Check listener is reachable on the private address
+LISTEN_CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://${INTERNAL_IP}:${PORT}/" 2>/dev/null || echo "000")
+if [ "$LISTEN_CODE" = "000" ]; then
+  echo "ERROR: listener not reachable at http://${INTERNAL_IP}:${PORT}/" >&2
+  echo "  start: python3 $HERE/internal_listener.py ${INTERNAL_IP} ${PORT} ${HIT}" >&2
+  exit 1
+fi
+echo "[poc] listener reachable at http://${INTERNAL_IP}:${PORT}/ (HTTP ${LISTEN_CODE})"
+
+# Start listener if not already running (best effort; if already bound, the existing
+# listener will capture the traffic)
+python3 "$HERE/internal_listener.py" "$INTERNAL_IP" "$PORT" "$HIT" 2>/dev/null &
 LISTENER_PID=$!
 trap 'kill "$LISTENER_PID" 2>/dev/null' EXIT
 sleep 1

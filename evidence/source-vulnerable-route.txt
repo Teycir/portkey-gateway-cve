@@ -1,0 +1,29 @@
+=== SOURCE EVIDENCE: Vulnerable route (UNPATCHED) ===
+File: src/index.ts, line 287
+
+/**
+ * @deprecated
+ * Support the /v1 proxy endpoint
+ */
+app.post('/v1/proxy/*', proxyHandler);
+
+OBSERVATION: No requestValidator middleware is applied.
+The x-portkey-custom-host header passes straight through to
+constructConfigFromRequestHeaders() -> tryTargetsRecursively()
+without any private/loopback/link-local/CGNAT host validation.
+
+=== SOURCE EVIDENCE: Validated routes (PATCHED, for comparison) ===
+File: src/index.ts, lines 290-295
+
+app.post('/v1/*', requestValidator, proxyHandler);                  // line 290
+app.get('/v1/:path{(?!realtime).*}', requestValidator, proxyHandler); // line 293
+app.delete('/v1/*', requestValidator, proxyHandler);                 // line 295
+
+OBSERVATION: Every sibling route applies requestValidator, which
+calls isValidCustomHost() and rejects private destinations with
+HTTP 400 "Invalid custom host".
+
+=== VULNERABILITY ===
+The /v1/proxy/* route at line 287 is the only route that can reach
+the x-portkey-custom-host header without middleware validation,
+enabling unauthenticated SSRF against private network services.

@@ -1,0 +1,30 @@
+=== FIX VERIFICATION: PTK-SSRF-01 ===
+
+Method: Temporarily applied fix to src/index.ts:287, restarted gateway on
+port 8788, re-ran differential test, then reverted source.
+
+FIX APPLIED:
+  app.post('/v1/proxy/*', requestValidator, proxyHandler);
+
+RESULTS (against patched gateway on 127.0.0.1:8788):
+
+--- POST /v1/proxy/openai/chat/completions (previously vulnerable) ---
+  HTTP 400
+  {"status":"failure","message":"Invalid custom host"}
+  -> SSRF BLOCKED — requestValidator now protects the proxy route
+
+--- POST /v1/chat/completions (control, previously validated) ---
+  HTTP 400
+  {"status":"failure","message":"Invalid custom host"}
+  -> Validator still working on sibling route
+
+--- Internal listener at 172.17.0.1:9009 ---
+  No new request received after fix applied
+  (hit file still contains only the pre-fix PTK-SSRF-VERIFY entry)
+
+CONCLUSION: Adding requestValidator to /v1/proxy/* fully closes the SSRF.
+The gateway no longer forwards requests to private network addresses via
+the x-portkey-custom-host header on the proxy route.
+
+SOURCE STATE AFTER VERIFICATION: Reverted to original (unpatched)
+src/index.ts — /v1/proxy/* remains unvalidated and vulnerable.

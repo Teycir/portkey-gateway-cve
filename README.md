@@ -63,6 +63,42 @@ npx tsx src/start-server.ts --port=8787 --headless
 Results matched the expected differential exactly — see `evidence/live-hit.json` for the
 full request the gateway sent to the internal listener at `172.17.0.1:9009`.
 
+### Source code evidence
+
+The vulnerable route and its validated siblings are captured in:
+
+- [`evidence/source-vulnerable-route.txt`](evidence/source-vulnerable-route.txt) —
+  `src/index.ts:287` (`app.post('/v1/proxy/*', proxyHandler)`) with no `requestValidator`,
+  plus the validated sibling routes at lines 290–295 for comparison.
+
+### Automated verification
+
+[`scripts/verify_ssrf.sh`](scripts/verify_ssrf.sh) runs the full differential test
+against a live gateway and listener, with pre-flight dependency and reachability checks,
+and exits with a CI-friendly code:
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | VULNERABLE — proof confirmed (proxy route reaches internal host, validated route blocks it) |
+| 1 | NOT VULNERABLE — fix appears applied (both routes block private host) |
+| 2 | PREFLIGHT FAILURE — gateway/listener unreachable or missing dependencies |
+
+```
+GATEWAY=http://127.0.0.1:8787 \
+INTERNAL_IP=172.17.0.1 \
+PORT=9009 \
+./scripts/verify_ssrf.sh
+```
+
+### Fix verification
+
+The fix was temporarily applied, the gateway restarted on port 8788, and the
+differential test re-run. Both `/v1/proxy/*` and `/v1/*` returned HTTP 400
+`Invalid custom host`, and the internal listener recorded no new request —
+confirming the fix closes the SSRF. See
+[`evidence/fix-verified.txt`](evidence/fix-verified.txt). The source was then
+reverted to its original (unpatched) state.
+
 ## Impact
 
 An attacker who can send requests to the gateway reaches any HTTP service on the deployment's
