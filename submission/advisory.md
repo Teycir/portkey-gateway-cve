@@ -6,7 +6,7 @@
 | Product | Portkey AI Gateway (`@portkey-ai/gateway`) |
 | Affected | 1.15.2, commit `669825cbe89ee51569918b8f78a9db486fd69dd4` |
 | Fixed | not yet |
-| Severity | Critical — CVSS 3.1 9.3 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` |
+| Severity | Critical — CVSS 3.1 9.3 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` (provisional — assumes default self-hosted configuration with no gateway authentication; if authentication is required, PR:N no longer applies and the score would be lower) |
 | CWE | CWE-918 Server-Side Request Forgery |
 
 ## Description
@@ -57,11 +57,15 @@ Scripts: `pocs/ssrf_proxy_route.sh`, `pocs/internal_listener.py`.
 
 ## Impact
 
-Arbitrary HTTP requests from the gateway's network position against private and internal
-services, with full response readback. Reaches cloud metadata endpoints, internal APIs and
-admin panels on the deployment network. In the default self-hosted configuration (no
-gateway auth) the route is unauthenticated; with auth enabled it is reachable by any
-holder of a gateway key.
+The demonstrated impact:
+
+- **Network access from the gateway to a private destination** — confirmed: the gateway issued a POST request from its internal network to `172.17.0.1:9009` and the listener recorded it.
+- **Attacker-controlled POST body forwarded internally** — confirmed: the listener received the attacker's JSON body.
+- **Internal HTTP response returned to the attacker** — confirmed: the gateway returned `{"internal_secret":"INTERNAL-ONLY-MARKER","path":"/openai/chat/completions"}` to the caller.
+
+The evidence demonstrates access to an internal HTTP service and retrieval of its response. Access to cloud metadata endpoints (e.g., `169.254.169.254`) or other cloud services is potential, not demonstrated. State-changing operations against internal endpoints are theoretically possible given the POST method and attacker-controlled body, but were not exercised in this proof.
+
+In the default self-hosted configuration (no gateway authentication), no credentials are required. If authentication is enabled, the route is reachable by any holder of a valid gateway key. `TRUSTED_CUSTOM_HOSTS` does not mitigate this: the proxy route never consults it.
 
 ## Remediation
 

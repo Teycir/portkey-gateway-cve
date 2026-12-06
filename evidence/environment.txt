@@ -7,3 +7,5 @@ package: @portkey-ai/gateway 1.15.2
 gateway runtime: 127.0.0.1:8787 (npx tsx src/start-server.ts --port=8787 --headless)
 listener: 172.17.0.1:9009 (python3 internal_listener.py)
 verification: LIVE — SSRF confirmed on /v1/proxy/*, blocked on /v1/*
+fix verified: YES — requestValidator added, both routes return HTTP 400
+hardening: PTK-SSRF-02 removed; verify script uses single-request + unique IDs; PoC startup order fixed; source excerpts added; impact claims tightened; CVSS marked provisional

@@ -4,7 +4,7 @@
 **Product:** `@portkey-ai/gateway` (Portkey AI Gateway)
 **Affected version:** 1.15.2, commit `669825cbe89ee51569918b8f78a9db486fd69dd4`
 **Class:** Server-Side Request Forgery (CWE-918) — missing authorization middleware on one route
-**Severity:** Critical (CVSS 3.1 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` = **9.3**, unauthenticated self-hosted default)
+**Severity:** Critical (CVSS 3.1 `AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N` = **9.3**, provisional — assumes default self-hosted configuration with no gateway authentication; if authentication is required, PR:N no longer applies and the score would be lower)
 
 ## Summary
 
@@ -101,12 +101,15 @@ reverted to its original (unpatched) state.
 
 ## Impact
 
-An attacker who can send requests to the gateway reaches any HTTP service on the deployment's
-private network — Docker bridge networks, RFC 1918 hosts, `169.254.169.254` metadata endpoints
-where reachable — and reads the responses. Because the request method is POST and the body is
-attacker-controlled, internal state-changing endpoints are reachable too. In the default
-self-hosted configuration there is no gateway authentication, so no credentials are required.
-`TRUSTED_CUSTOM_HOSTS` does not mitigate this: the proxy route never consults it.
+The demonstrated impact is meaningful:
+
+- **Network access from the gateway to a private destination** — confirmed: the gateway issued a POST request from its internal network to `172.17.0.1:9009`.
+- **Attacker-controlled POST body forwarded internally** — confirmed: the listener received the attacker's JSON body.
+- **Internal HTTP response returned to the attacker** — confirmed: the gateway returned `{"internal_secret":"INTERNAL-ONLY-MARKER","path":"/openai/chat/completions"}` to the caller.
+
+The evidence demonstrates access to an internal HTTP service and retrieval of its response. It does not demonstrate access to cloud metadata endpoints (e.g., `169.254.169.254`) or other cloud services — those are potential, not demonstrated. State-changing operations against internal endpoints are theoretically possible given the POST method and attacker-controlled body, but were not exercised in this proof.
+
+In the default self-hosted configuration (no gateway authentication), no credentials are required. If authentication is enabled, the route is reachable by any holder of a valid gateway key. `TRUSTED_CUSTOM_HOSTS` does not mitigate this: the proxy route never consults it.
 
 ## Fix
 
@@ -124,70 +127,3 @@ the header unchecked.
 Not yet contacted the vendor. Reporting channel per `SECURITY.md`: `support@portkey.ai`.
 No public disclosure has occurred; this repository is a private working copy at the time of
 writing.
-
-
-## Related finding: PTK-SSRF-02 — path-based Azure host construction bypass (not a duplicate)
-
-**Location:** `src/handlers/services/providerContext.ts`, method `getProxyPath` (same logic
-present at `src/handlers/handlerUtils.ts:143` on the `2.0.0` branch).
-
-```ts
-if (this.provider === AZURE_OPEN_AI && reqPath.includes('.openai.azure.com')) {
-  return `https:/${reqPath}${reqQuery}`;
-}
-```
-
-The gateway builds the outbound URL from the **request path itself**, not from a header.
-`requestValidator` only inspects `x-portkey-custom-host`; it never looks at the path. Since
-`/v1/proxy/*` and `/v1/*` both route to the same `proxyHandler`, this branch executes on the
-*validated* route too, and does so even when `x-portkey-custom-host` is absent — there is
-nothing for `requestValidator` to reject. `isValidCustomHost` is never reached.
-
-Google Vertex AI's `vertexRegion` base-URL construction has the same unguarded-interpolation
-shape (`src/providers/google-vertex-ai/api.ts:65`), but that one is already filed — see the
-duplicate check below.
-
-### Why this is not a duplicate
-
-Checked against every known report touching this code path:
-
-| Known report | Mechanism | Covers PTK-SSRF-02? |
-|---|---|---|
-| CVE-2025-66405 / GHSA-hhh5-2cvx-vmfp | `x-portkey-custom-host` used verbatim, pre-1.14.0 | No — fixed by adding `requestValidator`, which this bypasses entirely |
-| CVE-2026-82270 (PTK-SSRF-01, this repo) | `/v1/proxy/*` registered without `requestValidator` | No — PTK-SSRF-02 reproduces on `/v1/*`, which already has `requestValidator` |
-| [GitHub #1596](https://github.com/Portkey-AI/gateway/issues/1596) | `resourceName` / `vertexRegion` header values break URL parsing via `#` | No — different field, different file (`azure-openai/api.ts:15`, `google-vertex-ai/api.ts:65`); PTK-SSRF-02 uses the request **path**, not a provider-option header |
-| [GitHub #1718](https://github.com/Portkey-AI/gateway/issues/1718) (comment, Sept 13) | Redirect-following bypass on `/v1/*`; generically name-checks "the Azure/Vertex hostname-injection path (#1596)" | No — only references #1596, not `getProxyPath`; the redirect mechanism it describes (`retryHandler.ts`, no `redirect: 'manual'`) is unrelated |
-
-**Decisive test:** a bug is a duplicate only if the fix already proposed for the known issue
-also closes it. Neither does here:
-
-- Adding `requestValidator` to `/v1/proxy/*` (the CVE-2026-82270 fix) does nothing, because the
-  bypass works on `/v1/*`, which already has that middleware.
-- Sanitizing `resourceName`/`vertexRegion` (the #1596 fix target) does nothing, because
-  PTK-SSRF-02 never touches those fields — it reads `c.req.url` directly.
-
-### Confirmed still present (`main` and `2.0.0`, checked 2026-12-06)
-
-```
-$ git log -1 --format='%H %ad' origin/main
-669825cbe89ee51569918b8f78a9db486fd69dd4   Mon May 25 19:24:51 2026
-
-$ git fetch origin 2.0.0 --depth=1 && git grep -n "openai.azure.com" FETCH_HEAD -- '*.ts'
-FETCH_HEAD:src/handlers/handlerUtils.ts:143:    reqPath.includes('.openai.azure.com')
-FETCH_HEAD:src/providers/azure-openai/api.ts:15:    return `https://${resourceName}.openai.azure.com/openai`;
-```
-
-`origin/main` is pinned at the exact commit this repo audits — OSS `main` has not moved since
-25 May 2026. The `2.0.0` branch (`8febc1d`, the in-progress rewrite that deletes
-`providerContext.ts`/`requestContext.ts`) carries the same unguarded path check, relocated to
-`handlerUtils.ts:143`. The `#1596` pattern (`azure-openai/api.ts:15`) is also unchanged there,
-despite a comment on that issue claiming a fix shipped for several providers — whatever that
-fix was, it is not in this repository's `main` or `2.0.0`, and is most likely the Enterprise-only
-hardening noted in Portkey's hosted changelog for v2.34.0 (2026-11-24): "the gateway now trusts
-only the exact provider endpoints it calls ... instead of entire cloud domains like
-`*.amazonaws.com` or `*.azure.com`" — not backported to the OSS tree.
-
-### Status
-
-Static source review only; no live request has been sent to confirm the bypass end-to-end.
-Severity not yet scored pending that confirmation. Not yet written up as a standalone advisory.
